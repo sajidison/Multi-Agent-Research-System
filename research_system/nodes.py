@@ -24,12 +24,28 @@ def planner_node(state: ResearchState) -> dict:
 def researcher_node(state: ResearchState) -> dict:
     question = state["question"]
     plan = state.get("plan", "")
-    query = f"{question}. Research angles: {plan[:1800]}"
-    try:
-        results = search_web(query, state.get("max_results", 6))
-        return {"search_results": results}
-    except Exception as exc:
-        return {"search_results": [], "errors": [f"Web search failed: {exc}"]}
+    max_results = state.get("max_results", 6)
+    plan_queries = []
+    for line in plan.splitlines():
+        cleaned = line.strip().lstrip("-*•0123456789. )").strip()
+        if len(cleaned) > 12:
+            plan_queries.append(cleaned)
+    queries = [question] + plan_queries[:2]
+    per_query = max(1, (max_results + len(queries) - 1) // len(queries))
+    results, errors, seen = [], [], set()
+    for query in queries:
+        try:
+            for item in search_web(query, per_query):
+                url = item.get("url")
+                if url and url not in seen:
+                    seen.add(url)
+                    results.append(item)
+        except Exception as exc:
+            errors.append(f"Search failed for '{query[:100]}': {exc}")
+    update = {"search_results": results[:max_results], "search_queries": queries}
+    if errors:
+        update["errors"] = errors
+    return update
 
 
 def analyst_node(state: ResearchState) -> dict:
