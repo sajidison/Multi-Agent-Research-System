@@ -1,3 +1,4 @@
+import os
 from langchain_tavily import TavilySearch
 from .config import get_settings
 
@@ -7,9 +8,10 @@ def search_web(query: str, max_results: int | None = None) -> list[dict]:
     settings = get_settings()
     if not settings.tavily_api_key:
         raise RuntimeError("TAVILY_API_KEY is missing. Add it to your .env file.")
+    # The LangChain Tavily integration reads its credential from this environment variable.
+    os.environ["TAVILY_API_KEY"] = settings.tavily_api_key
     tool = TavilySearch(
         max_results=max_results or settings.max_search_results,
-        tavily_api_key=settings.tavily_api_key,
         include_answer=False,
         include_raw_content=False,
     )
