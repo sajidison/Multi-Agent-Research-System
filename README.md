@@ -1,37 +1,37 @@
 # Multi-Agent Research System
 
-A source-grounded research assistant built with **LangGraph**, **LangChain**, **Ollama**, **Tavily**, **FastAPI**, and **Streamlit**. A deterministic graph coordinates specialized research roles: planner, researcher, analyst, fact-checker, and writer.
+A source-grounded research assistant built with **LangGraph**, **LangChain**, **Ollama**, **Tavily**, **FastAPI**, and **Streamlit**. A deterministic graph coordinates five specialized roles: planner, researcher, analyst, source verifier, and writer.
 
-> This is a portfolio starter. Search requires a Tavily API key; local generation uses Ollama. The project is designed to run without a dedicated GPU, although CPU inference will be slower.
+> Designed for local development on CPU-only machines. Ollama inference can be slower without a dedicated GPU. Live web search requires a Tavily API key.
 
 ## Architecture
 
 ```mermaid
 flowchart TD
     A[Research question] --> B[Planner]
-    B --> C[Researcher]
+    B --> C[Web researcher]
     C --> D[Analyst]
-    D --> E[Fact checker]
+    D --> E[Source verifier]
     E --> F[Report writer]
-    F --> G[Report + source list]
+    F --> G[Cited research report]
 ```
 
-| Role | Responsibility |
+| Agent | Responsibility |
 |---|---|
-| Planner | Converts the question into focused search queries |
-| Researcher | Retrieves web results and assigns stable source IDs |
-| Analyst | Synthesizes evidence, themes, and disagreements |
-| Fact checker | Audits important claims against retrieved sources |
-| Writer | Produces a structured report with inline source references |
+| Planner | Breaks the question into focused research angles. |
+| Researcher | Searches the web and collects source titles, URLs, and excerpts. |
+| Analyst | Synthesizes themes, evidence, disagreements, and gaps. |
+| Source verifier | Reviews whether claims are traceable to retrieved excerpts; it does not guarantee truth. |
+| Writer | Produces a structured Markdown report with numbered source citations. |
 
-The workflow is deliberately explicit rather than allowing agents to loop indefinitely. This makes execution predictable, inspectable, and easier to test.
+The graph uses explicit sequential transitions instead of an uncontrolled agent loop. This makes the workflow predictable and testable.
 
 ## Quick start
 
 ### 1. Requirements
-- Python 3.11+
+- Python 3.10+
 - [Ollama](https://ollama.com/) installed and running
-- A Tavily API key for web search
+- A [Tavily API key](https://tavily.com/) for live web search
 
 ### 2. Install
 
@@ -39,8 +39,8 @@ The workflow is deliberately explicit rather than allowing agents to loop indefi
 git clone https://github.com/Sajidison/Multi-Agent-Research-System.git
 cd Multi-Agent-Research-System
 python -m venv .venv
-# Windows:
-.venv\Scripts\activate
+# Windows PowerShell:
+.venv\\Scripts\\Activate.ps1
 # macOS/Linux:
 source .venv/bin/activate
 pip install -r requirements.txt
@@ -48,30 +48,33 @@ pip install -r requirements.txt
 
 ### 3. Configure
 
-```bash
-cp .env.example .env
+Copy `.env.example` to `.env` and add your Tavily key. On Windows PowerShell:
+
+```powershell
+Copy-Item .env.example .env
 ```
 
-On Windows PowerShell use `Copy-Item .env.example .env`. Add your Tavily key to `.env`. Never commit real credentials.
+Never commit real credentials. The repository ignores `.env`.
 
-### 4. Start Ollama
+### 4. Pull the local model
 
 ```bash
 ollama pull llama3.2:3b
-ollama serve
 ```
 
-### 5. Run the API
+Make sure Ollama is running at `http://localhost:11434`.
+
+### 5. Start the API
 
 ```bash
 uvicorn api.main:app --reload
-``
+```
 
-Open http://127.0.0.1:8000/docs.
+Open [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) for interactive API documentation.
 
-### 6. Run the Streamlit UI
+### 6. Start the Streamlit interface
 
-In another terminal:
+In a second terminal:
 
 ```bash
 streamlit run frontend/streamlit_app.py
@@ -79,59 +82,64 @@ streamlit run frontend/streamlit_app.py
 
 ## API
 
-- `GET /health` — service and configuration status
-- `POST /research` — run a research workflow
+- `GET /health` — reports basic service/configuration status; it does not perform dependency checks.
+- `POST /research` — runs the research workflow.
 
-Example:
+Example request:
 
 ```json
 {
-  "question": "How are small businesses using retrieval-augmented generation?",
-  "max_results": 5
+  "question": "How are small businesses using AI agents in customer support?",
+  "max_results": 6
 }
 ```
 
-The response contains the report, source metadata, and intermediate analysis.
+The response includes the report, source metadata, plan, analysis, source review, and any search errors.
 
 ## Configuration
 
-See [.env.example](.env.example). Defaults are intended for a modest CPU-only laptop:
-- Model: `llama3.2:3b`
-- Ollama URL: `http://localhost:11434`
-- Search results: configurable per request (1–10)
+| Variable | Default | Purpose |
+|---|---|---|
+| `OLLAMA_BASE_URL` | `http://localhost:11434` | Ollama server |
+| `OLLAMA_MODEL` | `llama3.2:3b` | Local chat model |
+| `LLM_TEMPERATURE` | `0.2` | Generation temperature |
+| `TAVILY_API_KEY` | empty | Web search credential |
+| `MAX_SEARCH_RESULTS` | `6` | Default result count |
 
 ## Project structure
 
 ```text
-app/
+api/main.py
+frontend/streamlit_app.py
+research_system/
   config.py
   graph.py
-  prompts.py
+  llm.py
+  nodes.py
   schemas.py
-  services/
-    llm.py
-    search.py
-api/
-  main.py
-frontend/
-  streamlit_app.py
+  search.py
+  state.py
 tests/
   test_graph.py
+  test_search.py
 .env.example
 requirements.txt
 ```
 
-## Reliability notes
+## Reliability and limitations
 
-- Source IDs such as `[S1]` are attached to retrieved results and included in the report.
-- A citation means the source was retrieved, not that every statement on its page has been independently proven.
-- The fact-checker flags unsupported or conflicting claims; it cannot guarantee truth.
-- Search snippets and page content may be incomplete. Verify important findings at the original source.
-- The graph handles empty search results and returns a clear error rather than inventing sources.
+- Citations point to retrieved search results; they do not prove every statement on a source page.
+- The source verifier checks traceability against snippets and does not independently browse every page.
+- Search coverage and excerpts depend on Tavily and indexed web content.
+- The model may still produce mistakes. Open original sources and review important claims.
+- Authentication, rate limiting, persistent job storage, and deployment hardening are not included; add them before exposing the API publicly.
+- Automated tests mock external services. They do not demonstrate that live Ollama/Tavily calls have been tested.
 
-## Evaluation ideas
+## Tests
 
-For a next iteration, build a benchmark set of research questions and evaluate citation coverage, factual consistency, source diversity, latency, and token/cost usage. Add human review before treating generated reports as authoritative.
+```bash
+pytest -q
+```
 
 ## License
 
