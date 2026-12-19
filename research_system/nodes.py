@@ -36,8 +36,8 @@ def analyst_node(state: ResearchState) -> dict:
     sources = state.get("search_results", [])
     if not sources:
         return {"analysis": "No web sources were retrieved. Findings cannot be substantiated; configure Tavily and retry."}
-    source_text = "\\n\\n".join(
-        f"[{i}] {s['title']}\\nURL: {s['url']}\\nExcerpt: {s['content']}"
+    source_text = "\n\n".join(
+        f"[{i}] {s['title']}\nURL: {s['url']}\nExcerpt: {s['content']}"
         for i, s in enumerate(sources, 1)
     )
     analysis = _invoke(
@@ -51,7 +51,7 @@ def analyst_node(state: ResearchState) -> dict:
 
 def verifier_node(state: ResearchState) -> dict:
     sources = state.get("search_results", [])
-    source_text = "\\n".join(f"[{i}] {s['title']} — {s['url']} — {s['content'][:900]}" for i, s in enumerate(sources, 1))
+    source_text = "\n".join(f"[{i}] {s['title']} — {s['url']} — {s['content'][:900]}" for i, s in enumerate(sources, 1))
     verification = _invoke(
         "You are a source-grounding reviewer, not an omniscient fact checker. Compare the analysis "
         "with the supplied excerpts. Identify claims with clear support, weak or missing support, "
@@ -64,7 +64,7 @@ def verifier_node(state: ResearchState) -> dict:
 
 def writer_node(state: ResearchState) -> dict:
     sources = state.get("search_results", [])
-    source_list = "\\n".join(f"[{i}] {s['title']} — {s['url']}" for i, s in enumerate(sources, 1))
+    source_list = "\n".join(f"[{i}] {s['title']} — {s['url']}" for i, s in enumerate(sources, 1))
     report = _invoke(
         "You are a clear, balanced research report writer. Produce Markdown with: Executive Summary, "
         "Key Findings, Analysis, Counterpoints and Limitations, Conclusion. Cite factual claims inline "
