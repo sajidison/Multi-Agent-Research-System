@@ -40,7 +40,7 @@ if result:
         st.subheader("Source review")
         st.write(result.get("verification", ""))
         if result.get("errors"):
-            st.warning("\\n".join(result["errors"]))
+            st.warning("\n".join(result["errors"]))
     st.subheader("Retrieved sources")
     for index, source in enumerate(result.get("sources", []), 1):
         st.markdown(f"{index}. [{source['title']}]({source['url']})")
